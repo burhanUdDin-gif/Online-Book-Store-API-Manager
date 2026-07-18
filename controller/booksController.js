@@ -36,26 +36,34 @@ export const bySearch = (req, res) => {
 
 export const byId = (req, res) => {
     const id = Number(req.params.id);
-    const found = Book.filter(f => f.id === id);
+    const found = Book.find(f => f.id === id);
 
-    if(found.length === 0) {
+    if(!found) {
         return res.status(404).json({message: "Book not found"});
     }
 
-    res.json({found});
+    res.json({
+        success: true,
+        data: found
+    });
 }
 
 export const createBook = (req, res) => {
     const {title, price, stock, author, category, available=true} = req.body;
     if(!title || !price || !stock || !author || !category) {
-        return res.json({message: "Field cannot be left empty"});
+        return res.status(400).json({message: "All fields are required"});
     }
 
+    if(title.trim() === "" || author.trim() === "" || category.trim() === ""){
+        return res.status(400).json({message: 
+            "Title, Author and Category cannot be empty."
+        });
+    }
     if(price <= 0) {
-        return res.json({message: "price cannot be 0 or less then 0"})
+        return res.json({message: "price must greater then 0"})
     }
     if(stock < 0) {
-        return res.json({message: "Stock cannot be less then 0"});
+        return res.json({message: "Stock cannot be negative"});
     }
 
     let newBook = {
@@ -69,7 +77,11 @@ export const createBook = (req, res) => {
     }
 
     Book.push(newBook);
-    res.status(201).json({newBook});
+    res.status(201).json({
+        success: true,
+        message: "Book added successfully.",
+        data: newBook
+    });
 }
 
 export const updateBook = (req, res) => {
@@ -115,55 +127,84 @@ export const bookSell = (req, res) => {
 
 export const restockBook = (req, res) => {
     const id = Number(req.params.id);
+    const {quantity} = req.body;
+
     const found = Book.find(book => book.id === id);
 
     if(!found) {
         return res.status(404).json({message: "Book not found"});
     }
 
-    found.stock += 1;
+    if(!quantity) {
+        res.status(400).json({
+            message: "Quantity must be greater than 0."
+        });
+    }
+    found.stock += quantity;
 
     if(found.stock > 0) {
         found.available = true;
     }
-    res.json({found})
+    res.json({
+        success: true,
+        message: "Book restocked",
+        data: found
+    });
 }
 
 export const deleteId = (req, res) => {
     const id = Number(req.params.id);
-    const index = Book.find(book => book.id === id);
+    const index = Book.findIndex(book => book.id === id);
 
-    if(!index) {
+    if(index === -1) {
         return res.status(404).json({message: "Book not found"});
     }
 
-    const deleteIndex = Book.splice(index, 1);
+    const deleteBook = Book.splice(index, 1);
     res.json({
+        success: true,
         message: "Book deleted Successfully",
-        deleted: deleteIndex[0]
-    })
+        deleted: deleteBook[0]
+    });
 }
 
 export const largestPrice = (req, res) => {
-    let maxItem = Book[0];
+    if(Book.length === 0) {
+        return res.status(404).json({
+            message: "No books available"
+        });
+    }
+
+    let expensiveBook = Book[0];
     for(let i = 0; i < Book.length; i++) {
-        if(Book[i].price > maxItem.price) {
-            maxItem = Book[i].price;
-            return res.json({maxPrice: Book[i]})
-        }
-        else{
-            return res.json({message: "Two or more books has same Largest Price"})
-            
+        if(Book[i].price > expensiveBook.price) {
+            expensiveBook = Book[i];
         }
     }
+    res.json({
+        success: true,
+        data: expensiveBook
+    });
 
 }
 
 export const smallestPrice = (req, res) => {
-    const cheap = Book.reduce((acc, curr) => {
-        return Math.min(acc, curr.price)
-    }, Infinity)
-    res.json({cheap})
+
+    if(Book.length === 0) {
+        return res.status(404).json({
+            message: "No books available"
+        });
+    }
+
+    const cheapBook = Book.reduce((min, current) => {
+
+        return current.price < min.price ? current : min;
+
+    });
+    res.json({
+        success: true,
+        data: cheapBook
+    });
 }
 
 
